@@ -173,7 +173,7 @@ Acceptance criteria:
 
 ## Step 12 - Windows Deployment and Formal Acceptance
 
-Status: IN PROGRESS — final backups and formal acceptance pending
+Status: FORMALLY ACCEPTED
 
 Acceptance criteria:
 
@@ -190,6 +190,8 @@ Acceptance criteria:
 ## Project Completion
 
 Step 12 constitutes the definitive project endpoint.
+
+All 12 development milestones were formally accepted. Version 2.0 was formally closed on November 27, 2026, within the documented verification scope.
 
 Version 2.0 shall not be declared complete until all
 approved milestones and acceptance criteria have

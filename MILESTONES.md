@@ -473,3 +473,25 @@ November 27, 2026: user formally accepted Step 11 within documented verification
 ## Milestone 12 — In progress
 
 November 27, 2026: desktop shortcut launch and MySQL retrieval verified (nine saved scans). Release title and About dialog verified after commit 868afe5. Documentation prepared; final backup verification and formal product acceptance pending. Do not declare project complete before those gates.
+
+## Milestone 12 - Formal acceptance
+
+Acceptance date: November 27, 2026.
+
+Status: COMPLETE - FORMALLY ACCEPTED
+
+The user formally accepted Development Step 12 and Nasdaq Quantitative Research Version 2.0 within the documented verification scope and authorized final project closure.
+
+Final verification included:
+
+- Windows desktop shortcut startup and release branding.
+- SHA-256 verification of the final source ZIP, Git bundle and MySQL dump; all three checks matched.
+- Isolated database recovery with all 14 production base tables matching within the recorded comparison scope.
+- Preservation of the original Version 1.2 baseline.
+- Final release documentation commit 0197734 and release tag v2.0.0.
+
+All 12 development milestones were formally accepted. The approved Version 2.0 development roadmap is closed.
+
+Historical checkpoint entries above retain their original context. Known limitations and verification boundaries remain applicable.
+
+Further functional development requires a separately authorized initiative.

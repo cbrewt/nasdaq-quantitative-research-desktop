@@ -23,7 +23,7 @@ A database-driven desktop application for Nasdaq stock screening, technical anal
 | Research Mode offline replay | 79 screening matches, 7,910 historical signals, 2,026 simulated trades reproduced |
 | Strict Mode offline replay | Six screening matches, 32 historical signals, 17 simulated trades reproduced |
 
-These are historical verification results, not a claim that every possible workload or market-data scenario has been tested. See the [release notes and QA record](docs/RELEASE_NOTES.md) for the test boundaries. The final local project acceptance occurred after the public repository's release-candidate documentation was prepared; some linked documents still retain their earlier checkpoint status.
+These are historical verification results, not a claim that every possible workload or market-data scenario has been tested. See the [release notes and QA record](docs/RELEASE_NOTES.md) for the test boundaries. Final product acceptance was recorded on November 27, 2026. Historical checkpoint records are retained for traceability.
 
 ## Application capabilities
 
@@ -150,9 +150,9 @@ Sample results are fictional demonstration data, not live market research. For d
 
 The Milestone 11 QA gate recorded 53 successful automated tests across nine suites at revision `875bd60`. Subsequent branding-only changes at `868afe5` passed syntax and Windows visual checks. Verification also covered selected offline replays, controlled baseline comparisons, database recovery, permission probes, desktop startup, chart rendering, and research-history retrieval.
 
-The original V1.2 source and protected archives were retained. Final source ZIP, Git bundle, and MySQL backup verification and formal product acceptance were completed locally on November 27, 2026. Final local documentation commit: `0197734` (not independently verified as published in this repository).
+The original V1.2 source and protected archives were retained. Final source ZIP, Git bundle, and MySQL backup verification and formal product acceptance were completed locally on November 27, 2026. Release documentation commit: `0197734`, independently verified on GitHub and preserved by the `v2.0.0` release tag.
 
-See [release notes](docs/RELEASE_NOTES.md), [milestone records](MILESTONES.md), and [backup and recovery](docs/BACKUP_RECOVERY.md). These public records contain historical checkpoint information that still requires synchronization with final local closure records.
+See [release notes](docs/RELEASE_NOTES.md), [milestone records](MILESTONES.md), and [backup and recovery](docs/BACKUP_RECOVERY.md). These records document historical verification checkpoints and final project closure within the accepted verification scope.
 
 ## Research and deployment limitations
 

@@ -1,6 +1,6 @@
 # V2.0 release notes and QA record
 
-November 27, 2026 | Release acceptance pending | Source branding commit 868afe5
+November 27, 2026 | Formally accepted | Release documentation commit 0197734 | Tag v2.0.0
 
 ## Delivered functionality
 
@@ -19,7 +19,19 @@ Windows 11 Pro desktop application with six workspaces; original V1.2 engine pre
 | Security | Effective dedicated account; SELECT and authorized UPDATE planning allowed; protected UPDATE, DELETE and migration INSERT denied |
 | Windows | Six charts visually verified; shortcut startup, database connection and history retrieval passed; final branding verified |
 
-QA revision 875bd60; subsequent branding-only commit 868afe5 passed syntax and Windows visual checks. Step 10 and Step 11 accepted November 27. Step 12 formal acceptance and final backup evidence remain pending.
+QA revision 875bd60; subsequent branding-only commit 868afe5 passed syntax and Windows visual checks. Step 10 and Step 11 accepted November 27. Step 12 and the complete Version 2.0 product were formally accepted on November 27, 2026, within the documented verification scope.
+
+
+## Final release closure
+
+- Final source ZIP, Git bundle and MySQL dump SHA-256 verification: three of three checks matched.
+- Isolated final database recovery: all 14 production base tables matched within the recorded comparison scope.
+- Windows deployment and desktop shortcut verified.
+- All 12 development milestones formally accepted.
+- Release documentation commit: 0197734.
+- Preserved release tag: v2.0.0.
+
+The final backup set remains outside Git. External Word reports were not included in that backup set. The existing QA results retain their original revision and verification boundaries.
 
 ## Known limitations and test boundaries
 
