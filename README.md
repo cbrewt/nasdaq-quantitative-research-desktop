@@ -25,6 +25,28 @@ A database-driven desktop application for Nasdaq stock screening, technical anal
 
 These are historical verification results, not a claim that every possible workload or market-data scenario has been tested. See the [release notes and QA record](docs/RELEASE_NOTES.md) for the test boundaries. Final product acceptance was recorded on November 27, 2026. Historical checkpoint records are retained for traceability.
 
+## Application screenshots
+
+Authentic captures from the Windows V2.0 desktop application. Database persistence was not connected during these captures.
+
+### Stock screening
+
+![Research Mode screening results](docs/screenshots/screening-interface.png)
+
+Research Mode evaluated 3,429 securities and displayed 90 qualifying candidates for the completed sessions from October 29 through November 27, 2026.
+
+### Technical analysis
+
+![Individual security technical analysis](docs/screenshots/technical-analysis.png)
+
+Transparent five-point scoring with historical closing prices, volume, MACD, signal lines and histogram visualization. The lower charts are outside the captured viewport.
+
+### Historical simulation
+
+![Historical simulation workspace](docs/screenshots/historical-simulation.png)
+
+Two-year historical simulation displaying 8,890 signals and 2,293 completed simulated trades, with a five-session holding period and 0.50% round-trip cost. The local report path is redacted. Current-candidate selection introduces survivorship and selection bias; these results do not establish investment performance.
+
 ## Application capabilities
 
 - **Stock screening:** configurable closing-price range and minimum percentage gain, a 21-completed-session observation window, reverse-split exclusion, and sortable/filterable results.
