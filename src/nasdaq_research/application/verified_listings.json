@@ -6,5 +6,9 @@
   "LSE": {
     "first_trading_date": "2024-12-19",
     "source": "https://www.sec.gov/Archives/edgar/data/1985139/000149315226004368/form20-f.htm"
+  },
+  "ROC": {
+    "first_trading_date": "2026-02-20",
+    "source": "https://www.sec.gov/Archives/edgar/data/2077709/000121390026037484/ea0283745-10k_rankone.htm"
   }
 }

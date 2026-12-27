@@ -37,3 +37,9 @@ With MySQL connected, completed live scans may save automatically. Refresh saved
 - Replay status: the interface reports capture availability, not individual offline verification. Runs 13/14 and 15/16 were independently replay-tested; older output-only records cannot be replayed.
 
 See [release notes](RELEASE_NOTES.md) and [backup and recovery](BACKUP_RECOVERY.md).
+
+## ROC in Strict Mode
+
+When the history window includes ROC’s February 20, 2026 listing, choose **Use available history** to use Yahoo Finance prices from February 23 if the first session is absent. Choose **Require listing day** to stop if that first price is missing. Both choices use February 20 when present and reject subsequent gaps. The choice applies only to that run. Shortened history appears on the Backtesting screen and in the integrated Word report. It can affect the earliest indicators. See [calendar validation](CAL-001_CALENDAR_VALIDATION.md) for the evidence and limits.
+
+Zero completed trades can be a valid result. A signal near the cutoff may have no next open or no exit price within the holding period. In that case the report counts the incomplete signal and leaves performance statistics unavailable if no other trades closed.
