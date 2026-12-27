@@ -54,19 +54,70 @@ def load_verified_listings(path=None):
 VERIFIED_LISTINGS = load_verified_listings()
 
 
-def eligible_calendar(symbol, dates, observed_dates):
-    """Require the complete reference calendar from verified listing onward."""
+# A reviewed provider boundary is distinct from a first trading date.
+# Key by both ticker and listing date. Never infer an exception from the data
+# being checked. See docs/CAL-001_CALENDAR_VALIDATION.md for the source check.
+YAHOO_STARTS = {
+    ("ROC", date(2026, 2, 20)): (
+        date(2026, 2, 23),
+        "https://finance.yahoo.com/quote/ROC/history/?period1=1771459200&period2=1772064000",
+    ),
+}
+
+
+def reviewed_start(symbol):
+    listing = VERIFIED_LISTINGS.get(symbol)
+    return YAHOO_STARTS.get((symbol, listing[0])) if listing else None
+
+
+@dataclass(frozen=True)
+class HistoryCoverage:
+    symbol: str
+    listed: date
+    first: date
+    last: date
+    sessions: int
+    pre_listing: int
+    listing_source: str
+    provider_source: str | None
+
+    def summary(self):
+        text = f"{self.symbol} used {self.sessions} sessions from {self.first} through {self.last}."
+        if self.first != self.listed:
+            text += (f" Yahoo Finance omitted the listing session on {self.listed}. "
+                     "Indicator calculations start with the first available price.")
+        if self.pre_listing:
+            text += f" {self.pre_listing} sessions preceded the listing."
+        return text
+
+
+def eligible_calendar(symbol, dates, observed_dates, *, use_available_history=False):
+    """Keep CAL-001 by default. A reviewed, single missing debut requires opt-in."""
     evidence = VERIFIED_LISTINGS.get(symbol)
     expected = [d for d in dates if evidence is None or d >= evidence[0]]
+    if evidence and dates and dates[0] <= evidence[0] <= dates[-1] and evidence[0] not in dates:
+        raise ValueError(f"Reference calendar lacks the verified {symbol} listing on {evidence[0]}.")
+    provider = reviewed_start(symbol)
+    if (provider and len(observed_dates) >= SESSION_COUNT
+            and expected[:2] == [evidence[0], provider[0]]
+            and observed_dates == expected[1:]):
+        if use_available_history is not True:
+            raise ValueError(
+                f"Yahoo Finance has no {symbol} price for the listing session on {evidence[0]}. "
+                f"Choose 'Use available history' to start {symbol} on {provider[0]}."
+            )
+        return expected[1:]
     if not expected or observed_dates != expected:
         missing = sorted(set(expected) - set(observed_dates))
         extra = sorted(set(observed_dates) - set(expected))
+        def sample(values):
+            return ", ".join(str(day) for day in values[:3]) or "none"
         raise ValueError(
             f"Historical trading-calendar mismatch for {symbol}: "
             f"missing={len(missing)}, unexpected={len(extra)}, "
-            f"duplicate={len(observed_dates)-len(set(observed_dates))}; "
-            f"first missing={missing[:3]}, first unexpected={extra[:3]}. "
-            "Unverified leading absence, internal/trailing gaps and unordered dates are not accepted."
+            f"duplicate={len(observed_dates)-len(set(observed_dates))}. "
+            f"First missing dates: {sample(missing)}. First unexpected dates: {sample(extra)}. "
+            "Check for an unverified start date, gaps or out-of-order prices."
         )
     if len(expected) < len(dates):
         print(f"CAL-001: {symbol}: {len(dates)-len(expected)} verified pre-listing sessions excluded; "
@@ -84,6 +135,7 @@ class CapturedStrictResult:
     signal_counts: tuple[tuple[str, int], ...]
     analysis: BacktestAnalysis
     signals: tuple[HistoricalSignal, ...]
+    coverage: tuple[HistoryCoverage, ...] = ()
 
 
 def run_multi_stock_backtest(
@@ -97,6 +149,7 @@ def run_multi_stock_backtest(
     max_price: float = 10.0,
     holding_sessions: int = 5,
     round_trip_cost_pct: float = 0.50,
+    use_available_history: bool = False,
 ) -> CapturedStrictResult:
     """
     Evaluate multiple stocks over a historical period.
@@ -116,8 +169,8 @@ def run_multi_stock_backtest(
         Include future sessions after the last
         signal when completed exits are required.
 
-    Only independently verified pre-listing absence is accepted.
-    Other missing or mismatched sessions raise an error.
+    Verified pre-listing absence is accepted. An explicitly selected
+    provider start may omit only its reviewed listing session.
 
     Returns combined simulation results and
     individual stock signal counts.
@@ -275,11 +328,22 @@ def run_multi_stock_backtest(
     # Preflight every candidate once. No signal evaluation until all calendars pass.
     calendars = {}
     discrepancies = []
+    coverage = []
     for symbol in symbols:
         print(f"Downloading historical prices for {symbol}...", flush=True)
         try:
             history = download_historical_prices(ticker=symbol, start_date=dates[0], end_date=dates[-1])
-            calendars[symbol] = eligible_calendar(symbol, dates, list(history.index.date))
+            eligible = eligible_calendar(symbol, dates, list(history.index.date),
+                                         use_available_history=use_available_history)
+            calendars[symbol] = eligible
+            if len(eligible) < len(dates):
+                listed, source = VERIFIED_LISTINGS[symbol]
+                provider = reviewed_start(symbol)
+                coverage.append(HistoryCoverage(
+                    symbol, listed, eligible[0], eligible[-1], len(eligible),
+                    sum(day < listed for day in dates), source,
+                    provider[1] if provider and eligible[0] != listed else None,
+                ))
             histories[symbol] = history
         except Exception as exc:
             discrepancies.append(f"{symbol}: {exc}")
@@ -333,11 +397,12 @@ def run_multi_stock_backtest(
         signal_counts=tuple(signal_counts),
         analysis=analysis,
         signals=tuple(all_signals),
+        coverage=tuple(coverage),
     )
 
 from Backtesting_Engine.screener_backtest import ScreenerBacktestResult, ScreenerHandoff, HandoffBacktestError, subtract_years
 
-def run_screener_backtest(handoff: ScreenerHandoff) -> ScreenerBacktestResult:
+def run_screener_backtest(handoff: ScreenerHandoff, *, use_available_history=False) -> ScreenerBacktestResult:
     """Run the installed Backtesting Engine over the handoff's historical window.
 
     Uses QQQ solely to obtain a trading-session calendar. The installed
@@ -377,6 +442,10 @@ def run_screener_backtest(handoff: ScreenerHandoff) -> ScreenerBacktestResult:
             dates.add(trading_day)
 
     trading_dates = tuple(sorted(dates))
+    # The live scan already established that its final session traded. A stale
+    # QQQ response must not shorten every security by the same trailing day.
+    if trading_dates and trading_dates[-1] != last_date:
+        raise HandoffBacktestError(f"QQQ reference calendar is missing the scan session {last_date}.")
     if len(trading_dates) < 21 + handoff.backtest_settings.holding_sessions:
         raise HandoffBacktestError(
             "Insufficient Nasdaq calendar sessions for the historical window "
@@ -397,5 +466,6 @@ def run_screener_backtest(handoff: ScreenerHandoff) -> ScreenerBacktestResult:
         max_price=s.max_price,
         holding_sessions=b.holding_sessions,
         round_trip_cost_pct=b.round_trip_cost_pct,
+        use_available_history=use_available_history,
     )
     return ScreenerBacktestResult(handoff, first_date, last_date, trading_dates, result)

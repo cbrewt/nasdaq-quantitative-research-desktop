@@ -6,6 +6,7 @@ from PySide6.QtGui import QStandardItemModel, QStandardItem
 from PySide6.QtWidgets import (QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QFormLayout,QLabel,QPushButton,QListWidget,QStackedWidget,QDoubleSpinBox,QComboBox,QLineEdit,QTableView,QHeaderView,QMessageBox,QGroupBox,QApplication,QProgressBar,QScrollArea)
 from .charts import Chart, PANELS, extract
 from ..application.historical import export_scan, historical
+from ..application.strict_capture import VERIFIED_LISTINGS, reviewed_start, subtract_years
 from pathlib import Path
 from uuid import uuid4
 from ..infrastructure.repository import Repository, utc
@@ -71,17 +72,21 @@ class HistoricalWorker(QObject):
     succeeded=Signal(object,object,object,object)
     failed=Signal(str)
     finished=Signal()
-    def __init__(self,snapshot,directory,years,holding,cost):
+    def __init__(self,snapshot,directory,years,holding,cost,use_available_history=False):
         super().__init__(); self.args=(snapshot,directory,years,holding,cost)
+        self.use_available_history = use_available_history
     @Slot()
     def run(self):
         try:
             h,report=export_scan(*self.args)
             from Backtesting_Engine import market_data_provider
-            from ..application.strict_capture import VERIFIED_LISTINGS
             with capturing("BACKTEST",engine,market_data_provider,VERIFIED_LISTINGS) as capture:
                 capture.add("HISTORICAL_HANDOFF","local",{},(report.parent/"handoff.json").read_bytes(),"raw-bytes")
-                result,path=historical(h,report)
+                result,path=historical(h,report,use_available_history=self.use_available_history)
+                if h.screener_settings.momentum_confirmation_required and result.backtest:
+                    coverage = dict(use_available_history=self.use_available_history,
+                                    symbols=[asdict(item) for item in result.backtest.coverage])
+                    capture.add("HISTORY_COVERAGE","local",{},json_bytes(coverage),"json")
             self.succeeded.emit(result,path,report,capture)
         except Exception as exc: self.failed.emit(str(exc))
         finally: self.finished.emit()
@@ -273,14 +278,50 @@ class Window(QMainWindow):
     def report_finished(self):
         self._report_thread=None; self._report_worker=None
         for control in (self.export_button,self.backtest_button,self.live,self.run): control.setEnabled(True)
+    def confirm_history(self):
+        """Return True for a reviewed start, False for normal checks, None to cancel."""
+        request, dates, _, matches = self.snapshot
+        first = subtract_years(dates[-1], self.years.value())
+        options = []
+        if request.strict:
+            for match in matches:
+                symbol = match.security.ticker
+                provider = reviewed_start(symbol)
+                if provider and first <= VERIFIED_LISTINGS[symbol][0] < provider[0] <= dates[-1]:
+                    listed = VERIFIED_LISTINGS[symbol][0]
+                    options.append(f"{symbol} began trading on {listed}. If Yahoo Finance omits "
+                                   f"that session, available history starts on {provider[0]}.")
+        if not options:
+            if QMessageBox.question(self,'Historical simulation','Run historical research for the completed scan? The interface remains responsive; cancellation is not yet available for this operation.') == QMessageBox.StandardButton.Yes:
+                return False
+            return None
+        box = QMessageBox(self)
+        box.setWindowTitle("Historical simulation")
+        box.setText("Choose the history to use for this Strict Mode run.")
+        box.setInformativeText("\n".join(options) + "\n\nBoth choices use the listing day if supplied. "
+                               "Requiring it stops the run if it is missing. Later gaps always stop the run. "
+                               "The simulation cannot be canceled once started.")
+        available = box.addButton("Use available history", QMessageBox.ButtonRole.AcceptRole)
+        full = box.addButton("Require listing day", QMessageBox.ButtonRole.ActionRole)
+        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(cancel)
+        box.setEscapeButton(cancel)
+        box.exec()
+        if box.clickedButton() == available:
+            return True
+        if box.clickedButton() == full:
+            return False
+        return None
+
     def start_history(self):
         if self.snapshot is None or self._thread is not None or self._history_thread is not None or self._report_thread is not None:
             self.history_status.setText('A completed live scan is required.'); return
         if not self.snapshot[3]: self.history_status.setText('No qualifying tickers; simulation skipped.'); return
-        if QMessageBox.question(self,'Historical simulation','Run historical research for the completed scan? The interface remains responsive; cancellation is not yet available for this operation.') != QMessageBox.StandardButton.Yes: return
+        available = self.confirm_history()
+        if available is None: return
         if self._db_thread is not None:
             self.history_status.setText('Database operation busy; retry when finished.'); return
-        args=(self.snapshot,Path.home()/'Nasdaq_Quant_Research_V2_Reports',self.years.value(),self.holding.value(),self.cost.value())
+        args=(self.snapshot,Path.home()/'Nasdaq_Quant_Research_V2_Reports',self.years.value(),self.holding.value(),self.cost.value(),available)
         self.history_status.setText('Preparing report and historical simulation in background…'); self.history_context=(self.scan_uuid,utc(),str(uuid4()))
         for control in (self.backtest_button,self.export_button,self.live,self.run): control.setEnabled(False)
         self._history_thread=QThread(self); self._history_worker=HistoricalWorker(*args); self._history_worker.moveToThread(self._history_thread)
@@ -289,7 +330,12 @@ class Window(QMainWindow):
     def history_done(self,result,path,screen,capture=None):
         if result.backtest is None: self.history_status.setText('No historical simulation performed.'); return
         sim=result.backtest.analysis.simulation
-        self.history_status.setText(f'Historical period: {result.start_date} through {result.end_date} | Signals: {sim.total_signals} | Completed trades: {len(sim.trades)}\nIntegrated report: {path}')
+        notes = [item.summary() for item in getattr(result.backtest, "coverage", ())]
+        if not sim.trades:
+            notes.append("No completed trades. Performance statistics are unavailable.")
+        self.history_status.setText("\n".join([
+            f'Historical period: {result.start_date} through {result.end_date} | Signals: {sim.total_signals} | Completed trades: {len(sim.trades)}',
+            *notes, f'Integrated report: {path}']))
         self.report_status.setText(str(path)); uid,started,run_uuid=self.history_context; self.pending_history=(uid,result,path,screen,started,utc(),run_uuid,capture); self.save_pending_history()
     @Slot(str)
     def history_failed(self,message): self.history_status.setText('Historical simulation/report failed: '+message+' — any completed local files are retained.')
